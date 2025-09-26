@@ -1,0 +1,113 @@
+# MM_TP1_Problema1.txt
+# Solución del Problema 1 - Optimización de asignación de horas
+
+from scipy.optimize import minimize
+
+print("=== MODELOS MATEMÁTICOS - TP1 ===")
+print("Problema 1: Optimización de asignación de horas\n")
+
+# PARÁMETROS DEL PROBLEMA
+print("PARÁMETROS:")
+print("Horas disponibles: 50 horas semanales")
+print("Presupuesto máximo: U$ 40,000")
+print()
+
+# Coeficientes de ingresos netos por línea
+ingreso_lineal = [500, 300, 400, 800, 600]  # Coeficientes lineales
+ingreso_cuad = [10, 5, 8, 15, 12]           # Coeficientes cuadráticos (ingresos)
+
+# Coeficientes de costos operativos por línea  
+costo_cuad = [200, 150, 180, 300, 250]      # Coeficientes cuadráticos (costos)
+
+lineas = ['A', 'B', 'C', 'D', 'E']
+
+# VARIABLES: x[0], x[1], x[2], x[3], x[4] (horas por línea)
+
+# FUNCIÓN OBJETIVO: Maximizar ganancia total
+def objetivo(x):
+    ganancia = 0
+    for i in range(5):
+        # Ganancia por línea = Ingreso neto - Costo operativo
+        ganancia_linea = (ingreso_lineal[i]*x[i] - ingreso_cuad[i]*x[i]**2) - costo_cuad[i]*x[i]**2
+        ganancia += ganancia_linea
+    return -ganancia  # Negativo para maximizar
+
+# RESTRICCIONES
+def restriccion_horas(x):
+    return 50 - sum(x)  # Horas totales <= 50
+
+def restriccion_costos(x):
+    costos_totales = 0
+    for i in range(5):
+        costos_totales += costo_cuad[i] * x[i]**2
+    return 40000 - costos_totales  # Costos <= 40,000
+
+# CONFIGURACIÓN DE OPTIMIZACIÓN
+restricciones = [
+    {'type': 'ineq', 'fun': restriccion_horas},
+    {'type': 'ineq', 'fun': restriccion_costos}
+]
+
+limites = [(0, None)] * 5  # x_i >= 0
+x0 = [1.0, 1.0, 1.0, 1.0, 1.0]  # Punto inicial
+
+# ITERACIONES
+print("PROCESO ITERATIVO:")
+print("Iteración | Ganancia U$ | Horas totales | Costos U$")
+print("-" * 55)
+
+iteraciones = []
+
+def callback(x):
+    ganancia = -objetivo(x)
+    horas_totales = sum(x)
+    costos_totales = sum(costo_cuad[i] * x[i]**2 for i in range(5))
+    
+    iteraciones.append((ganancia, horas_totales, costos_totales))
+    
+    print(f"{len(iteraciones):9} | {ganancia:11.2f} | {horas_totales:13.2f} | {costos_totales:9.2f}")
+
+# RESOLVER
+resultado = minimize(objetivo, x0, method='SLSQP', 
+                    bounds=limites, constraints=restricciones,
+                    callback=callback)
+
+print("-" * 55)
+
+# RESULTADO FINAL
+if resultado.success:
+    x_opt = resultado.x
+    ganancia_opt = -resultado.fun
+    horas_totales = sum(x_opt)
+    costos_totales = sum(costo_cuad[i] * x_opt[i]**2 for i in range(5))
+    ingresos_netos = sum(ingreso_lineal[i]*x_opt[i] - ingreso_cuad[i]*x_opt[i]**2 for i in range(5))
+    
+    print("\nRESULTADO FINAL:")
+    print("=" * 40)
+    print(f"MÁXIMA GANANCIA: U$ {ganancia_opt:.2f}")
+    print(f"INGRESOS NETOS: U$ {ingresos_netos:.2f}")
+    print(f"COSTOS OPERATIVOS: U$ {costos_totales:.2f}")
+    print(f"PRESUPUESTO UTILIZADO: U$ {costos_totales:.2f} / U$ 40,000")
+    print(f"HORAS UTILIZADAS: {horas_totales:.2f} / 50.00 horas")
+    
+    print("\nDETALLE POR LÍNEA:")
+    print("Línea | Horas | Ingreso U$ | Costo U$ | Ganancia U$")
+    print("-" * 55)
+    
+    for i in range(5):
+        horas = x_opt[i]
+        ingreso = ingreso_lineal[i]*horas - ingreso_cuad[i]*horas**2
+        costo = costo_cuad[i] * horas**2
+        ganancia_linea = ingreso - costo
+        print(f"{lineas[i]:5} | {horas:5.2f} | {ingreso:10.2f} | {costo:8.2f} | {ganancia_linea:10.2f}")
+    
+    print("\nVERIFICACIÓN DE RESTRICCIONES:")
+    print(f"✓ Horas totales: {horas_totales:.2f} <= 50.00")
+    print(f"✓ Costos totales: U$ {costos_totales:.2f} <= U$ 40,000.00")
+    print(f"✓ Todas las variables >= 0: {all(x >= 0 for x in x_opt)}")
+    
+else:
+    print("ERROR: No se pudo encontrar solución óptima")
+    print(f"Mensaje: {resultado.message}")
+
+print("\n=== FIN ===")
